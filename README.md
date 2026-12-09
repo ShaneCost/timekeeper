@@ -13,7 +13,7 @@ From the repo root:
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -e .       
+pip install -e .          # add ".[dev]" for pytest, mypy + ruff
 ```
 
 ## Demo
@@ -22,12 +22,13 @@ pip install -e .
 python demo.py
 ```
 
-Runs all three surfaces, including the failure cases and the empty-iterable case.
+Runs all three surfaces, the injectable `Registry`, the failure cases, and the
+empty-iterable case.
 
 ## Usage
 
 ```python
-from timekeeper import timed, timer, lap, timings, clear_timings
+from timekeeper import timed, timer, lap, timings, clear_timings, Registry
 ```
 
 ### `@timed` — decorator
@@ -74,6 +75,25 @@ for item in laps:
 print(laps.report)          # per-item, total, mean, slowest
 ```
 
+### `Registry` — collect timings yourself
+
+A `Registry` is a `Sink` (it's callable), so pass one as `sink=` to route a
+decorator's timings into your own isolated collector instead of the shared
+default registry. Read them back with `snapshot()` (an immutable tuple) and
+reset with `clear()`.
+
+```python
+audit = Registry()
+
+@timed(label="task", sink=audit)
+def task() -> None: ...
+
+task()
+print(audit.snapshot())     # the timings collected in *this* registry
+print(timings())            # default registry — untouched, still empty
+audit.clear()
+```
+
 ## Public API
 
 | Name | Purpose |
@@ -82,4 +102,40 @@ print(laps.report)          # per-item, total, mean, slowest
 | `Timing`, `LapReport` | immutable result records |
 | `Clock`, `DEFAULT_CLOCK` | the clock protocol and its default |
 | `Stopwatch`, `LapTimer` | handles returned by `timer` / `lap` |
+| `Registry` | an injectable sink for isolated timing collection |
 | `timings`, `clear_timings` | read / reset the default-sink registry |
+
+## Development
+
+Install the dev extras (`pip install -e ".[dev]"`), then from the repo root:
+
+```bash
+pytest          # run the suite with coverage (fails under 90%)
+mypy            # strict type-check of src/
+```
+
+### Project layout
+
+The package is organized in strict one-way layers behind a thin facade
+(`surfaces` → `engine` → `domain`), so importers never need to know the layout:
+
+```
+src/timekeeper/
+  __init__.py        facade — re-exports the public API
+  domain/            pure data + contracts: Clock, Timing, LapReport
+  engine/            the shared Measurement primitive and the Registry sink
+  surfaces/          timed / timer / lap — thin adapters over the engine
+```
+
+`domain` depends on nothing internal; `engine` depends only on `domain`; the
+`surfaces` depend on both. The single `Measurement` primitive in `engine` owns
+all start/end/`ok` logic, so each surface is a thin adapter rather than a
+re-implementation.
+
+### Testing & types
+
+The injectable `Clock` is the seam that makes the suite deterministic: tests
+feed a fake clock with scripted values and assert exact `elapsed` figures, with
+no real sleeping. Coverage sits at ~99% (gated at 90% via `--cov-fail-under`),
+and `mypy` runs in strict mode over `src/`. `py.typed` ships the type
+information to downstream users.

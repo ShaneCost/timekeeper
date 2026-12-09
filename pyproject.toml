@@ -15,7 +15,24 @@ license = { text = "MIT" }
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["mypy", "ruff"]
+dev = ["mypy", "ruff", "pytest", "pytest-cov"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/timekeeper"]
+
+[tool.mypy]
+files = ["src"]
+python_version = "3.10"
+strict = true
+
+[tool.pytest.ini_options]
+addopts = "--cov=timekeeper --cov-report=term-missing --cov-fail-under=90"
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.coverage.run]
+branch = true
+source = ["timekeeper"]
+
+[tool.coverage.report]
+exclude_lines = ["pragma: no cover", "\\.\\.\\.", "if TYPE_CHECKING:"]

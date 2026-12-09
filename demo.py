@@ -9,6 +9,7 @@ from timekeeper import (
     lap,
     timings,
     clear_timings,
+    Registry,
 )
 
 # --------------------------------------------------------------------------
@@ -118,6 +119,42 @@ def demo_generator() -> None:
         pass
     print(empty.report) # -> "LapReport: no items timed"
 
+# --------------------------------------------------------------------------
+# Extra: the injectable Registry (post-refactor addition)
+# --------------------------------------------------------------------------
+def demo_registry() -> None:
+    # --- a Registry is itself a Sink: make your own isolated collector ---
+    audit = Registry()
+
+    @timed(label="task", sink=audit) # route timings into *this* registry
+    def task(n: int) -> int:
+        time.sleep(0.03)
+        return n * 2
+
+    clear_timings() # ensure the default registry starts empty
+
+    task(1)
+    task(2) # two calls -> two timings in the audit registry
+
+    # --- read back from the isolated registry via snapshot() ---
+    print(f"audit registry: {len(audit)} timings")
+    for t in audit.snapshot(): # snapshot() returns an immutable tuple
+        print(f"  {t}") # uses Timing.__str__
+
+    print("-" * 40)
+
+    # --- isolation: the default registry is untouched by the custom sink ---
+    print(f"default registry: {len(timings())} timings (untouched)")
+
+    # --- snapshot() is a copy: later records don't mutate an old snapshot ---
+    snap = audit.snapshot()
+    task(3) # one more call -> lands in audit, not in snap
+    print(f"old snapshot still: {len(snap)}   live registry now: {len(audit)}")
+
+    # --- clear() empties a registry independently of any other ---
+    audit.clear()
+    print(f"after clear -> audit: {len(audit)} timings")
+
 def main() -> None:
 
     def header(title: str) -> None:
@@ -133,6 +170,9 @@ def main() -> None:
 
     header("Surface 3: the generator  (lap)")
     demo_generator()
+
+    header("Extra: the injectable Registry")
+    demo_registry()
 
 if __name__ == "__main__":
     main()

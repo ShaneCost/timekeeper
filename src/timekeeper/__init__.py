@@ -6,13 +6,24 @@
 
 All three read time through a `Clock` (default: `perf_counter`) and
 produce `Timing` records; `lap` aggregates them into a `LapReport`.
+
+The package is organized in layers behind this facade: `domain` (pure data
+and the clock seam), `engine` (the shared measurement primitive and the
+injectable `Registry`), and `surfaces` (the three adapters above). This
+module re-exports the public names so importers need not know the layout.
 """
 
-from ._clock import DEFAULT_CLOCK, Clock
-from ._lap import LapTimer, lap
-from ._models import LapReport, Timing
-from ._timed import clear_timings, timed, timings
-from ._timer import Stopwatch, timer
+from .domain import DEFAULT_CLOCK, Clock, LapReport, Timing
+from .engine import Registry
+from .surfaces import (
+    LapTimer,
+    Stopwatch,
+    clear_timings,
+    lap,
+    timed,
+    timer,
+    timings,
+)
 
 __all__ = [
     # surfaces
@@ -35,4 +46,7 @@ __all__ = [
     # default-sink registry helpers
     "timings",
     "clear_timings",
+
+    # injectable registry (for isolated collection)
+    "Registry",
 ]
